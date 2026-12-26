@@ -11,6 +11,9 @@ namespace BadBlocksPlaceholder
 
         [Value(1, Required = true, MetaName = "block size in KB", HelpText = "Size of the files to create, in KB")]
         public int BlockSizeKb { get; set; }
+
+        [Option("min-read-speed", Default = 0.0, HelpText = "Minimum acceptable read speed in MB/s. Blocks read more slowly are kept. Use 0 to disable slow-block detection.")]
+        public double MinReadSpeedMbps { get; set; }
     }
 
     [Verb("clean", HelpText = "Re-tests files in the folder and deletes the ones without reading errors. Example: BadBlocksPlaceholder clean e:\\BadBlockPlaceholders\\20190110")]
@@ -18,5 +21,8 @@ namespace BadBlocksPlaceholder
     {
         [Value(0, Required = true, MetaName = "BadBlockPlaceholders folder", HelpText = "Path to a BadBlockPlaceholders\\yyyyMMdd folder, for example e:\\BadBlockPlaceholders\\20190110")]
         public string Folder { get; set; }
+
+        [Option("min-read-speed", Default = 0.0, HelpText = "Minimum acceptable read speed in MB/s. Blocks read more slowly are kept. Use 0 to disable slow-block detection.")]
+        public double MinReadSpeedMbps { get; set; }
     }
 }

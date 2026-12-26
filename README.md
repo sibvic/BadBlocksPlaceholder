@@ -17,6 +17,15 @@ This mode will test all files in the specified folder and delete the files which
 
 Running the tool without parameters (or with `--help`) prints the usage. The first command is also available by its name, `fill`: `BadBlocksPlaceholder fill e:\ 1024`.
 
+To keep blocks that are readable but slow, specify the minimum acceptable read speed in MB/s with `--min-read-speed`:
+
+    BadBlocksPlaceholder e:\ 1024 --min-read-speed 70
+
+Slow blocks are left in the placeholder folder in the same way as blocks with read errors. The option is also supported by `clean`:
+
+    BadBlocksPlaceholder clean e:\BadBlockPlaceholders\20190110 --min-read-speed 70
+
+The default value is `0`, which disables slow-block detection.
 
 # Troubleshooting
 Error: Unable to resolve 'Microsoft.NETCore.App (>= 2.1.0)' for '.NETCoreApp,Version=v2.1'

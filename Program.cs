@@ -1,5 +1,6 @@
 ﻿using CommandLine;
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 
@@ -39,7 +40,9 @@ namespace BadBlocksPlaceholder
                 Console.WriteLine("Block size must be from 1 to " + int.MaxValue / 1024 + " KB");
                 return 1;
             }
-            Validate(CreateBlocks(drive, opts.BlockSizeKb * 1024));
+            if (!ValidateMinReadSpeed(opts.MinReadSpeedMbps))
+                return 1;
+            Validate(CreateBlocks(drive, opts.BlockSizeKb * 1024), opts.MinReadSpeedMbps);
             Console.WriteLine("Done!");
             return 0;
         }
@@ -51,7 +54,9 @@ namespace BadBlocksPlaceholder
                 Console.WriteLine("Only BadBlockPlaceholders folder is allowed to be cleaned");
                 return 1;
             }
-            Validate(opts.Folder);
+            if (!ValidateMinReadSpeed(opts.MinReadSpeedMbps))
+                return 1;
+            Validate(opts.Folder, opts.MinReadSpeedMbps);
             Console.WriteLine("Done!");
             return 0;
         }
@@ -97,19 +102,39 @@ namespace BadBlocksPlaceholder
             return targetDir;
         }
 
-        private static void Validate(string targetDir)
+        private static bool ValidateMinReadSpeed(double minReadSpeedMbps)
+        {
+            if (double.IsFinite(minReadSpeedMbps) && minReadSpeedMbps >= 0)
+                return true;
+            Console.WriteLine("Minimum read speed must be a non-negative number");
+            return false;
+        }
+
+        private static void Validate(string targetDir, double minReadSpeedMbps)
         {
             Console.WriteLine("Validating blocks");
             foreach (var file in Directory.GetFiles(targetDir))
             {
+                var start = Stopwatch.GetTimestamp();
+                byte[] data;
                 try
                 {
-                    var res = File.ReadAllBytes(file);
+                    data = File.ReadAllBytes(file);
                 }
                 catch (Exception ex)
                 {
                     Console.WriteLine(ex.Message);
                     continue;
+                }
+                var elapsed = Stopwatch.GetElapsedTime(start);
+                if (minReadSpeedMbps > 0)
+                {
+                    var speedMbps = data.Length / 1024.0 / 1024.0 / elapsed.TotalSeconds;
+                    if (speedMbps < minReadSpeedMbps)
+                    {
+                        Console.WriteLine("Keeping slow block " + file + ": " + speedMbps.ToString("0.##") + " MB/s");
+                        continue;
+                    }
                 }
                 File.Delete(file);
             }
