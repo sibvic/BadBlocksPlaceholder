@@ -15,6 +15,8 @@ Also, you can continue cleaning placeholder files:
 
 This mode will test all files in the specified folder and delete the files which doesn't have any reading errors.
 
+Running the tool without parameters (or with `--help`) prints the usage. The first command is also available by its name, `fill`: `BadBlocksPlaceholder fill e:\ 1024`.
+
 
 # Troubleshooting
 Error: Unable to resolve 'Microsoft.NETCore.App (>= 2.1.0)' for '.NETCoreApp,Version=v2.1'

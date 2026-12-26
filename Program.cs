@@ -1,50 +1,73 @@
-﻿using System;
+﻿using CommandLine;
+using System;
 using System.IO;
+using System.Linq;
 
 namespace BadBlocksPlaceholder
 {
     class Program
     {
-        static void Main(string[] args)
+        static int Main(string[] args)
         {
-            if (args.Length < 2)
+            // Show the list of commands when the tool is started without parameters
+            if (args.Length == 0)
             {
-                PrintHelp();
-                return;
+                args = new[] { "help" };
             }
 
-            string targetDir;
-            if (args[0] == "clean")
-            {
-                if (!args[1].ToUpper().Contains("BADBLOCKPLACEHOLDERS"))
-                {
-                    Console.WriteLine("Only BadBlockPlaceholders folder is allowed to be cleaned");
-                    return;
-                }
-                targetDir = args[1];
-            }
-            else
-            {
-                var drive = new DriveInfo(args[0]);
-                int blockSize = int.Parse(args[1]) * 1024;
-                targetDir = CreateBlocks(drive, blockSize);
-            }
-
-            Validate(targetDir);
-            Console.WriteLine("Done!");
+            // By default the library prints help to the error stream
+            using var parser = new Parser(with => with.HelpWriter = Console.Out);
+            return parser.ParseArguments<FillOptions, CleanOptions>(args)
+                .MapResult(
+                    (FillOptions opts) => Fill(opts),
+                    (CleanOptions opts) => Clean(opts),
+                    errs => errs.All(e => e is HelpRequestedError or HelpVerbRequestedError or VersionRequestedError)
+                        ? 0
+                        : 1);
         }
 
-        private static void PrintHelp()
+        private static int Fill(FillOptions opts)
         {
-            Console.WriteLine("Usage:");
-            Console.WriteLine("  BadBlocksPlaceholder <drive> <block size in KB>");
-            Console.WriteLine("      Fills all free space on the drive with files of the specified size, then reads them.");
-            Console.WriteLine("      Files that read without errors are deleted, others are left in <drive>\\BadBlockPlaceholders\\yyyyMMdd.");
-            Console.WriteLine("      Example: BadBlocksPlaceholder e:\\ 1024");
-            Console.WriteLine();
-            Console.WriteLine("  BadBlocksPlaceholder clean <BadBlockPlaceholders folder>");
-            Console.WriteLine("      Re-tests files in the folder and deletes the ones without reading errors.");
-            Console.WriteLine("      Example: BadBlocksPlaceholder clean e:\\BadBlockPlaceholders\\20190110");
+            var drive = FindDrive(opts.Drive);
+            if (drive == null)
+            {
+                Console.WriteLine("Drive '" + opts.Drive + "' is not found");
+                return 1;
+            }
+            if (opts.BlockSizeKb <= 0 || opts.BlockSizeKb > int.MaxValue / 1024)
+            {
+                Console.WriteLine("Block size must be from 1 to " + int.MaxValue / 1024 + " KB");
+                return 1;
+            }
+            Validate(CreateBlocks(drive, opts.BlockSizeKb * 1024));
+            Console.WriteLine("Done!");
+            return 0;
+        }
+
+        private static int Clean(CleanOptions opts)
+        {
+            if (opts.Folder.IndexOf("BadBlockPlaceholders", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                Console.WriteLine("Only BadBlockPlaceholders folder is allowed to be cleaned");
+                return 1;
+            }
+            Validate(opts.Folder);
+            Console.WriteLine("Done!");
+            return 0;
+        }
+
+        // DriveInfo accepts "e", "e:" and "e:\"
+        private static DriveInfo FindDrive(string name)
+        {
+            try
+            {
+                var drive = new DriveInfo(name);
+                return drive.IsReady ? drive : null;
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
         }
 
         private static string CreateBlocks(DriveInfo drive, int blockSize)
